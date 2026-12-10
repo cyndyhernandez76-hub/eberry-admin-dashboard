@@ -133,6 +133,7 @@ tr.row-warn td{background:#fffbf0}
     </div>
     <div class="actions">
       <button class="btn-primary" id="import-btn" disabled>Import valid rows</button>
+      <button type="button" class="btn-secondary" id="preview-xlsx-btn">Download preview to Excel</button>
       <span class="muted" id="import-note"></span>
     </div>
   </div>
@@ -223,6 +224,10 @@ function toDateStr(v){
 
 async function handleFile(file){
   fileName = file.name;
+  parsedRows = [];
+  lastResult = null;
+  document.getElementById('preview-card').classList.add('hidden');
+  document.getElementById('result-card').classList.add('hidden');
   hideBanner();
   document.getElementById('dz-text').innerHTML =
     `<span class="file-name">${escapeHtml(file.name)}</span><div class="file-meta">${(file.size/1024).toFixed(1)} KB · parsing…</div>`;
@@ -388,6 +393,19 @@ function renderResult(res){
   document.getElementById('result-card').scrollIntoView({ behavior:'smooth' });
 }
 
+function exportPreview(){
+  if (!parsedRows.length || !parsedRows.every(r => r._match)) return;
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ['Data row','Invoice #','Vendor','Amount paid','Date paid','Payment method','Status','Match / issue'],
+    ...parsedRows.map(r => [r.row,r.invoice_number,r.vendor_name,r.amount_paid,r.date_paid,r.payment_method,
+      r._match.level==='err'?'Blocked':r._match.level==='warn'?'Warning':'Ready',r._match.text])
+  ]);
+  sheet['!cols'] = [10,20,30,16,16,20,15,60].map(wch=>({wch}));
+  sheet['!autofilter'] = {ref:sheet['!ref']};
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,sheet,'Preview - nothing saved');
+  XLSX.writeFile(wb,'Payment_Import_Preview_'+today()+'.xlsx');
+}
 function exportResult(){
   if (!lastResult) return;
   const aoa = [
@@ -433,6 +451,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   } catch(_) { document.getElementById('auth-pill').textContent = 'Auth error'; }
 
   document.getElementById('template-btn').onclick = downloadTemplate;
+  document.getElementById('preview-xlsx-btn').onclick = exportPreview;
   document.getElementById('import-btn').onclick = doImport;
   document.getElementById('result-xlsx-btn').onclick = exportResult;
   attachDropzone();
